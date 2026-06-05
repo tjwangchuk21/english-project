@@ -1,0 +1,379 @@
+//english game
+Player player;
+ArrayList<WaterBottle> bottles;
+ArrayList<PanicZone> panicZones;
+ArrayList<Neighbor> neighbors;
+
+int hydration = 100;
+int score = 0;
+int timer = 60 * 60; // 60 seconds if running at 60 FPS
+boolean gameOver = false;
+boolean win = false;
+
+void setup() {
+  size(800, 600);
+  player = new Player(width / 2, height / 2);
+
+  bottles = new ArrayList<WaterBottle>();
+  panicZones = new ArrayList<PanicZone>();
+  neighbors = new ArrayList<Neighbor>();
+
+  for (int i = 0; i < 8; i++) {
+    bottles.add(new WaterBottle(random(50, width - 50), random(90, height - 50)));
+  }
+
+  for (int i = 0; i < 4; i++) {
+    panicZones.add(new PanicZone(random(80, width - 80), random(120, height - 80)));
+  }
+
+  for (int i = 0; i < 3; i++) {
+    neighbors.add(new Neighbor(random(70, width - 70), random(120, height - 70)));
+  }
+}
+
+void draw() {
+  background(230, 215, 175);
+
+  drawSetting();
+  drawHUD();
+
+  if (!gameOver) {
+    timer--;
+
+    if (frameCount % 45 == 0) {
+      hydration--;
+    }
+
+    player.move();
+    player.display();
+
+    for (WaterBottle b : bottles) {
+      b.display();
+
+      if (!b.collected && dist(player.x, player.y, b.x, b.y) < 30) {
+        b.collected = true;
+        hydration += 15;
+        score += 10;
+
+        if (hydration > 100) {
+          hydration = 100;
+        }
+      }
+    }
+
+    for (PanicZone p : panicZones) {
+      p.display();
+      p.move();
+
+      if (dist(player.x, player.y, p.x, p.y) < p.size / 2) {
+        hydration -= 1;
+        score -= 1;
+      }
+    }
+
+    for (Neighbor n : neighbors) {
+      n.display();
+
+      if (!n.helped && dist(player.x, player.y, n.x, n.y) < 45) {
+        fill(0);
+        textAlign(CENTER);
+        textSize(14);
+        text("Press SPACE to share water", n.x, n.y - 35);
+      }
+    }
+
+    checkWinLose();
+  } else {
+    endScreen();
+  }
+}
+
+void drawSetting() {
+  // sun
+  fill(255, 190, 60);
+  noStroke();
+  ellipse(720, 80, 70, 70);
+
+  // cracked ground lines
+  stroke(120, 90, 55);
+  strokeWeight(2);
+  line(100, 500, 160, 540);
+  line(160, 540, 210, 510);
+  line(450, 470, 500, 520);
+  line(500, 520, 560, 500);
+  line(300, 390, 350, 430);
+  line(350, 430, 390, 410);
+
+  // title
+  fill(50);
+  textAlign(CENTER);
+  textSize(24);
+  text("Tap-Out Survival", width / 2, 35);
+
+  textSize(14);
+  text("Survive the drought. Collect water. Avoid panic. Help others.", width / 2, 58);
+}
+
+void drawHUD() {
+  fill(255);
+  stroke(0);
+  rect(20, 20, 170, 70);
+
+  fill(0);
+  textAlign(LEFT);
+  textSize(15);
+  text("Hydration: " + hydration, 35, 45);
+  text("Score: " + score, 35, 65);
+  text("Time: " + timer / 60, 35, 85);
+
+  // hydration bar
+  noStroke();
+  fill(180);
+  rect(200, 25, 200, 20);
+
+  if (hydration > 60) {
+    fill(80, 170, 255);
+  } else if (hydration > 30) {
+    fill(255, 180, 50);
+  } else {
+    fill(220, 50, 50);
+  }
+
+  rect(200, 25, hydration * 2, 20);
+}
+
+void keyPressed() {
+  if (key == ' ' && !gameOver) {
+    helpNeighbor();
+  }
+
+  if ((key == 'r' || key == 'R') && gameOver) {
+    restartGame();
+  }
+}
+
+void helpNeighbor() {
+  for (Neighbor n : neighbors) {
+    if (!n.helped && dist(player.x, player.y, n.x, n.y) < 45) {
+      if (hydration >= 20) {
+        n.helped = true;
+        hydration -= 20;
+        score += 35;
+      }
+    }
+  }
+}
+
+void checkWinLose() {
+  if (hydration <= 0) {
+    hydration = 0;
+    gameOver = true;
+    win = false;
+  }
+
+  if (timer <= 0) {
+    gameOver = true;
+
+    if (score >= 80 && hydration > 0) {
+      win = true;
+    } else {
+      win = false;
+    }
+  }
+}
+
+void endScreen() {
+  fill(0, 160);
+  rect(0, 0, width, height);
+
+  fill(255);
+  textAlign(CENTER);
+  textSize(36);
+
+  if (win) {
+    text("You Survived the Tap-Out", width / 2, height / 2 - 60);
+    textSize(20);
+    text("You balanced survival with helping others.", width / 2, height / 2 - 20);
+  } else {
+    text("You Did Not Survive", width / 2, height / 2 - 60);
+    textSize(20);
+    text("In Dry, fear and scarcity make survival harder.", width / 2, height / 2 - 20);
+  }
+
+  textSize(18);
+  text("Final Score: " + score, width / 2, height / 2 + 25);
+  text("Press R to restart", width / 2, height / 2 + 65);
+}
+
+void restartGame() {
+  hydration = 100;
+  score = 0;
+  timer = 60 * 60;
+  gameOver = false;
+  win = false;
+
+  player = new Player(width / 2, height / 2);
+  bottles.clear();
+  panicZones.clear();
+  neighbors.clear();
+
+  for (int i = 0; i < 8; i++) {
+    bottles.add(new WaterBottle(random(50, width - 50), random(90, height - 50)));
+  }
+
+  for (int i = 0; i < 4; i++) {
+    panicZones.add(new PanicZone(random(80, width - 80), random(120, height - 80)));
+  }
+
+  for (int i = 0; i < 3; i++) {
+    neighbors.add(new Neighbor(random(70, width - 70), random(120, height - 70)));
+  }
+}
+
+// the player class
+
+class Player {
+  float x;
+  float y;
+  float speed = 4;
+
+  Player(float startX, float startY) {
+    x = startX;
+    y = startY;
+  }
+
+  void move() {
+    if (keyPressed) {
+      if (keyCode == UP) {
+        y -= speed;
+      }
+      if (keyCode == DOWN) {
+        y += speed;
+      }
+      if (keyCode == LEFT) {
+        x -= speed;
+      }
+      if (keyCode == RIGHT) {
+        x += speed;
+      }
+    }
+
+    x = constrain(x, 20, width - 20);
+    y = constrain(y, 80, height - 20);
+  }
+
+  void display() {
+    fill(40, 90, 180);
+    stroke(0);
+    ellipse(x, y, 35, 35);
+
+    fill(255);
+    textAlign(CENTER);
+    textSize(12);
+    text("You", x, y + 5);
+  }
+}
+
+// the water bottle class
+
+class WaterBottle {
+  float x;
+  float y;
+  boolean collected = false;
+
+  WaterBottle(float bottleX, float bottleY) {
+    x = bottleX;
+    y = bottleY;
+  }
+
+  void display() {
+    if (!collected) {
+      fill(80, 180, 255);
+      stroke(0);
+      rect(x - 8, y - 18, 16, 36, 5);
+
+      fill(255);
+      rect(x - 5, y - 25, 10, 7);
+
+      fill(0);
+      textAlign(CENTER);
+      textSize(10);
+      text("H2O", x, y + 4);
+    }
+  }
+}
+
+// panic zone class
+
+class PanicZone {
+  float x;
+  float y;
+  float size = 70;
+  float dx;
+  float dy;
+
+  PanicZone(float startX, float startY) {
+    x = startX;
+    y = startY;
+    dx = random(-2, 2);
+    dy = random(-2, 2);
+  }
+
+  void move() {
+    x += dx;
+    y += dy;
+
+    if (x < 40 || x > width - 40) {
+      dx *= -1;
+    }
+
+    if (y < 100 || y > height - 40) {
+      dy *= -1;
+    }
+  }
+
+  void display() {
+    fill(200, 60, 40, 120);
+    stroke(120, 0, 0);
+    ellipse(x, y, size, size);
+
+    fill(0);
+    textAlign(CENTER);
+    textSize(11);
+    text("panic", x, y + 4);
+  }
+}
+
+// Neibhor class
+
+class Neighbor {
+  float x;
+  float y;
+  boolean helped = false;
+
+  Neighbor(float neighborX, float neighborY) {
+    x = neighborX;
+    y = neighborY;
+  }
+
+  void display() {
+    if (helped) {
+      fill(80, 180, 90);
+    } else {
+      fill(255, 230, 80);
+    }
+
+    stroke(0);
+    ellipse(x, y, 32, 32);
+
+    fill(0);
+    textAlign(CENTER);
+    textSize(10);
+
+    if (helped) {
+      text("safe", x, y + 4);
+    } else {
+      text("help", x, y + 4);
+    }
+  }
+}
